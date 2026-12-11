@@ -4,7 +4,7 @@
    "description":"A collection of fun, ad-free learning apps for kids.",
    "start_url":"/index.html",
    "scope":"/",
-   "display":"standalone",
+   "display":"browser",
    "background_color":"#f0f8ff",
    "theme_color":"#f0f8ff",
    "orientation":"portrait-primary",
