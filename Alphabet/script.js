@@ -44,15 +44,6 @@
         return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
     }
 
-    // --- START: MODIFICATION ---
-    //
-    // The local 'loadVoices' and 'speakText' functions have been
-    // DELETED from here. The script now uses the global versions
-    // provided by 'speech-module.js'.
-    //
-    // --- END: MODIFICATION ---
-
-
     /**
      * Creates a DOM-based starburst effect on a target element.
      * @param {HTMLElement} targetElement - The element to burst from.
@@ -69,7 +60,6 @@
         for (let i = 0; i < numStars; i++) {
             const star = document.createElement('div');
             star.classList.add('star-particle');
-            // Each star gets a random color, just like in the tracing game
             star.style.backgroundColor = `hsl(${Math.random() * 360}, 90%, 70%)`;
 
             container.appendChild(star);
@@ -85,7 +75,6 @@
             const destY = Math.sin(angle) * distance;
 
             // Apply animation
-            // We use a custom property to pass the random values to the CSS animation
             star.style.setProperty('--dest-x', `${destX}px`);
             star.style.setProperty('--dest-y', `${destY}px`);
             star.style.animation = `starburst 0.8s ease-out forwards`;
@@ -97,32 +86,24 @@
         }
     }
 
-
-    // --- NEW: Sound playback function (from Spelling game) ---
+    // --- NEW: Sound playback function ---
     async function playSound(sound) {
         sound.currentTime = 0; // Rewind to start
         try {
             await sound.play();
         } catch (err) {
-            // Log the error but don't crash the app
             console.error("Audio play failed:", err);
         }
     }
 
-
     // Wait for the page to be fully loaded
     document.addEventListener('DOMContentLoaded', () => {
-        // --- ADD THIS LINE TO UNLOCK SPEECH ---
-        // This now calls the global function from speech-module.js
         if (window.unlockSpeechIfNeeded) {
             window.unlockSpeechIfNeeded();
         }
-        // --- END OF ADDITION ---
+
         const container = document.getElementById('alphabet-container');
-
-        // MODIFIED: Renamed reset button
         const level1Button = document.getElementById('level-1-button');
-
         const colorPalette = document.getElementById('color-palette');
         const bodyElement = document.body;
         const speechToggleButton = document.getElementById('speech-toggle-button');
@@ -139,36 +120,22 @@
         // --- NEW: Game State ---
         let currentGameMode = 'level1'; // 'level1' or 'level2'
         let currentTargetLetter = null; // For Level 2
-
-        // --- NEW: List for "Sticker Book" mode ---
         let lettersToFind = [];
-        let isTransitioning = false; // <--- 加在這裡（第 128 行）
+        let isTransitioning = false; // 防止過場期間重複點擊或語音卡死
 
-        // --- MODIFIED: State names and button text ---
         let speechMode = 'letter'; // Can be 'letter' or 'letterAndWord'
-        speechToggleButton.textContent = 'Switch to Words'; // Set initial button text
+        speechToggleButton.textContent = 'Switch to Words';
 
-        // --- MODIFICATION ---
-        // Add state for letter case
         let caseMode = 'upper'; // Can be 'upper' or 'lower'
-        // --- END MODIFICATION ---
 
-        // ... your colorPalette listener ...
         colorPalette.addEventListener('click', (event) => {
-            // Check that we actually clicked on a color swatch
             if (event.target.classList.contains('color-swatch')) {
-                // Get the color from the 'data-color' attribute we set in the HTML
                 const newColor = event.target.dataset.color;
-
-                // Set the page's background color
-                // FIX: We must clear the 'background' property (which holds the gradient)
-                // so that the 'backgroundColor' property can be seen.
                 bodyElement.style.background = 'none';
                 bodyElement.style.backgroundColor = newColor;
             }
         });
 
-        // --- MODIFIED: Button logic to use new states and text ---
         speechToggleButton.addEventListener('click', () => {
             if (speechMode === 'letter') {
                 speechMode = 'letterAndWord';
@@ -179,8 +146,6 @@
             }
         });
 
-        // --- MODIFICATION ---
-        // Add click listener for the new case toggle button
         caseToggleButton.addEventListener('click', () => {
             if (caseMode === 'upper') {
                 caseMode = 'lower';
@@ -189,36 +154,24 @@
                 caseMode = 'upper';
                 caseToggleButton.textContent = 'Switch to Lowercase';
             }
-            updateCase(); // Call the function to update letters
+            updateCase();
         });
-        // --- END MODIFICATION ---
 
         // --- 1. Create all the letter blocks ---
         ALPHABET.forEach(letter => {
             const letterBox = document.createElement('div');
             letterBox.classList.add('letter-box');
-
-            // --- MODIFICATION ---
-            // Set text based on initial caseMode
             letterBox.textContent = (caseMode === 'upper') ? letter : letter.toLowerCase();
-
-            // Store the letter (uppercase) in the element for speech
             letterBox.dataset.letter = letter;
-
-            // Store both cases for easy toggling
             letterBox.dataset.letterUpper = letter;
             letterBox.dataset.letterLower = letter.toLowerCase();
-            // --- END MODIFICATION ---
-
             container.appendChild(letterBox);
         });
 
         // --- 2. Create the function that handles the interaction ---
         function handleInteraction(targetElement) {
-            // Check if it's a letter box
             if (!targetElement.classList.contains('letter-box')) return;
 
-            // --- NEW: Route logic based on game mode ---
             if (currentGameMode === 'level1') {
                 handleLevel1Click(targetElement);
             } else if (currentGameMode === 'level2') {
@@ -226,154 +179,84 @@
             }
         }
 
-        // --- NEW: Logic for Level 1 (Original Game) ---
+        // --- Logic for Level 1 ---
         function handleLevel1Click(targetElement) {
             const letter = targetElement.dataset.letter;
 
-            // 每次點擊都換一個新顏色並發音（移除 hasVisited 限制，讓小朋友可以反覆點擊練習）
-                // Generate a random bright background color
-                const randomBgColor = getRandomBrightColor();
-                targetElement.style.backgroundColor = randomBgColor;
-                targetElement.style.color = 'white';
-                targetElement.style.borderColor = randomBgColor;
-                targetElement.style.transform = 'scale(1.05)';
+            const randomBgColor = getRandomBrightColor();
+            targetElement.style.backgroundColor = randomBgColor;
+            targetElement.style.color = 'white';
+            targetElement.style.borderColor = randomBgColor;
+            targetElement.style.transform = 'scale(1.05)';
 
-            // 短暫放大後恢復原狀，更有點擊回饋感
-              setTimeout(() => {
-        targetElement.style.transform = '';
-    }, 200); 
+            setTimeout(() => {
+                targetElement.style.transform = '';
+            }, 200);
 
-                // Speak the letter
-                speakLetter(letter);
-            }
+            speakLetter(letter);
         }
 
-        // --- NEW: Logic for Level 2 (Sticker Book Mode) ---
-        // --- NEW: Logic for Level 2 (Sticker Book Mode) ---
+        // --- Logic for Level 2 (Sticker Book Mode) ---
         function handleLevel2Click(targetElement) {
-            // Don't do anything if the box is already found or marked wrong
-            if (targetElement.classList.contains('found') || targetElement.classList.contains('wrong')) {
+            if (isTransitioning || targetElement.classList.contains('found') || targetElement.classList.contains('wrong')) {
                 return;
             }
 
             const clickedLetter = targetElement.dataset.letter;
 
             if (clickedLetter === currentTargetLetter) {
-                // CORRECT!
+                isTransitioning = true;
+
                 playSound(goodSound);
-
-                // --- ADD THIS LINE ---
                 playDomStarEffect(targetElement);
-                // ---------------------
 
-                // 1. Fill it with a permanent random color
                 const randomBgColor = getRandomBrightColor();
                 targetElement.style.backgroundColor = randomBgColor;
                 targetElement.style.color = 'white';
                 targetElement.style.borderColor = randomBgColor;
-                targetElement.classList.add('found'); // Mark as found
+                targetElement.classList.add('found');
 
-                // 2. Remove it from the list of letters to find
                 lettersToFind = lettersToFind.filter(l => l !== currentTargetLetter);
-                let isTransitioning = false; // 防止過場期間重複點擊或語音卡死
 
-function handleLevel2Click(targetElement) {
-    // 如果正在切換下一題、或已找到、或正在顯示錯誤動畫，忽略點擊
-    if (isTransitioning || targetElement.classList.contains('found') || targetElement.classList.contains('wrong')) {
-        return;
-    }
+                let hasAdvanced = false;
+                const advanceGame = () => {
+                    if (hasAdvanced) return;
+                    hasAdvanced = true;
+                    isTransitioning = false;
 
-    const clickedLetter = targetElement.dataset.letter;
-
-    if (clickedLetter === currentTargetLetter) {
-        // 鎖定狀態，避免連點導致錯亂
-        isTransitioning = true;
-
-        playSound(goodSound);
-        playDomStarEffect(targetElement);
-
-        const randomBgColor = getRandomBrightColor();
-        targetElement.style.backgroundColor = randomBgColor;
-        targetElement.style.color = 'white';
-        targetElement.style.borderColor = randomBgColor;
-        targetElement.classList.add('found');
-
-        lettersToFind = lettersToFind.filter(l => l !== currentTargetLetter);
-
-        // 定義推進到下一題的函式（確保只會執行一次）
-        let hasAdvanced = false;
-        const advanceGame = () => {
-            if (hasAdvanced) return;
-            hasAdvanced = true;
-            isTransitioning = false;
-
-            if (lettersToFind.length === 0) {
-                finishLevel2();
-            } else {
-                pickNewTargetLetter();
-            }
-        };
-
-        // 語音唸完後推進
-        window.speakText(`You found ${currentTargetLetter}!`, advanceGame);
-
-        // 【關鍵保險機制】如果瀏覽器語音卡死沒觸發 callback，1.8 秒後強制刷新下一題！
-        setTimeout(advanceGame, 1800);
-
-    } else {
-        playSound(badSound);
-        targetElement.classList.add('wrong');
-        setTimeout(() => {
-            targetElement.classList.remove('wrong');
-        }, 500);
-    }
-}
-                
-                // 3. Speak feedback, then pick the next letter
-                // This now calls the global window.speakText
-                window.speakText(`You found ${currentTargetLetter}!`, () => {
-                    // Check if the game is over
                     if (lettersToFind.length === 0) {
                         finishLevel2();
                     } else {
-                        // Otherwise, pick the next letter
                         pickNewTargetLetter();
                     }
-                });
+                };
+
+                window.speakText(`You found ${currentTargetLetter}!`, advanceGame);
+                setTimeout(advanceGame, 1800);
+
             } else {
-                // WRONG
                 playSound(badSound);
                 targetElement.classList.add('wrong');
-                // Remove the 'wrong' class after the shake animation
                 setTimeout(() => {
                     targetElement.classList.remove('wrong');
                 }, 500);
             }
         }
 
-
-        // --- 3. Create the function that speaks (--- MODIFIED ---) ---
+        // --- 3. Create the function that speaks ---
         function speakLetter(letter) {
-            // 1. Get the two different sounds
-            //    'letter' is always uppercase ('A'), so this works correctly.
-            const nameSound = letter.toLowerCase();           // e.g., "b" (spoken as "Bee")
-            const exampleWord = EXAMPLE_WORDS[letter];        // e.g., "Boy"
+            const nameSound = letter.toLowerCase();
+            const exampleWord = EXAMPLE_WORDS[letter];
 
-            // 2. Check the speech mode
-            // These now call the global window.speakText
             if (speechMode === 'letterAndWord') {
-                // If 'letterAndWord', speak the name, and use the callback to speak
-                // the example word right after the first one finishes.
                 window.speakText(nameSound, () => {
                     window.speakText(exampleWord);
                 });
             } else {
-                // Otherwise (speechMode === 'letter'), just speak the name.
                 window.speakText(nameSound);
             }
         }
 
-        // --- MODIFICATION ---
         // --- 4. Create the function to update letter case ---
         function updateCase() {
             const allBoxes = document.querySelectorAll('.letter-box');
@@ -385,127 +268,98 @@ function handleLevel2Click(targetElement) {
                 }
             });
         }
-        // --- END MODIFICATION ---
 
-
-        // --- 4. Set up all the event listeners --- (Now #5)
-
-        // For a simple tap on a tablet or a click with a mouse
+        // --- 5. Set up all the event listeners ---
         container.addEventListener('click', (event) => {
             handleInteraction(event.target);
         });
 
-        // This handles "running a finger over" the letters
         container.addEventListener('touchmove', (event) => {
-            // --- NEW: Only run this interaction for level 1 ---
             if (currentGameMode !== 'level1') return;
 
-            // Find the element that is *currently* under the user's finger
             const touch = event.touches[0];
             const element = document.elementFromPoint(touch.clientX, touch.clientY);
 
-            if (element) {
+            if (element && element.classList.contains('letter-box') && !element.dataset.hasVisited) {
+                element.dataset.hasVisited = 'true';
                 handleInteraction(element);
+                setTimeout(() => {
+                    delete element.dataset.hasVisited;
+                }, 400);
             }
         });
 
-        // This does the same for a mouse (for testing on your computer)
         container.addEventListener('mouseover', (event) => {
-            // --- NEW: Only run this interaction for level 1 ---
             if (currentGameMode !== 'level1') return;
 
-            // 'event.buttons === 1' means it only works if the mouse button is held down
             if (event.buttons === 1) {
                 handleInteraction(event.target);
             }
         });
 
-        // --- 5. Make the level buttons work --- (Now #6)
-
-        // MODIFIED: This is now the Level 1 button
+        // --- 6. Make the level buttons work ---
         level1Button.addEventListener('click', startLevel1);
-
-        // NEW: Add listener for Level 2
         level2Button.addEventListener('click', startLevel2);
 
-
-        // --- NEW: Functions to start/reset levels ---
-
+        // --- Functions to start/reset levels ---
         function clearAllBoxes() {
             const allBoxes = document.querySelectorAll('.letter-box');
             allBoxes.forEach(box => {
-                // Clear inline styles
                 box.style.backgroundColor = '';
                 box.style.color = '';
                 box.style.borderColor = '';
                 box.style.transform = '';
-                // Clear state flags
                 delete box.dataset.hasVisited;
-                // Clear level 2 classes
                 box.classList.remove('found', 'wrong');
             });
         }
 
         function startLevel1() {
             currentGameMode = 'level1';
-            bodyElement.classList.remove('level-2-active'); // Use CSS to hide/show elements
+            isTransitioning = false;
+            bodyElement.classList.remove('level-2-active');
 
             clearAllBoxes();
 
-            // Also reset the case mode and button text
             caseMode = 'upper';
             caseToggleButton.textContent = 'Switch to Lowercase';
-            updateCase(); // Update the letters back to uppercase
+            updateCase();
         }
 
         function startLevel2() {
             currentGameMode = 'level2';
-            isTransitioning = false; //
-            bodyElement.classList.add('level-2-active'); // Use CSS to hide/show elements
+            isTransitioning = false;
+            bodyElement.classList.add('level-2-active');
 
-            // --- MODIFICATION ---
-            // The two lines that forced uppercase have been REMOVED.
-            // The game will now respect the current `caseMode`.
-            // --- END OF MODIFICATION ---
-
-            // Clear all styles and classes from all boxes
             clearAllBoxes();
 
-            // Create a fresh list of all letters to find
             lettersToFind = [...ALPHABET];
-
-            // Start the game by picking the first letter
             pickNewTargetLetter();
         }
 
         function pickNewTargetLetter() {
-            // This shouldn't happen, but good to check
             if (lettersToFind.length === 0) {
                 finishLevel2();
                 return;
             }
 
-            // Pick a new random letter *from the remaining list*
             currentTargetLetter = lettersToFind[Math.floor(Math.random() * lettersToFind.length)];
-
-            // Update and speak the prompt
             alphabetPrompt.textContent = `Find the letter: ${currentTargetLetter}`;
-            // This now calls the global window.speakText
             window.speakText(`Find ${currentTargetLetter}`);
         }
 
         function finishLevel2() {
             alphabetPrompt.textContent = "You found them all!";
-            // This now calls the global window.speakText
-            window.StickerManager.awardSticker('alpha_star');
-            window.playConfettiEffect();
+            if (window.StickerManager) {
+                window.StickerManager.awardSticker('alpha_star');
+            }
+            if (window.playConfettiEffect) {
+                window.playConfettiEffect();
+            }
             window.speakText("You found them all! Great job!", () => {
-                // After 2 seconds, restart Level 2
                 setTimeout(startLevel2, 2000);
             });
         }
-
-        // --- END NEW FUNCTIONS ---
 
     });
 
