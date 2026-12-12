@@ -142,6 +142,7 @@
 
         // --- NEW: List for "Sticker Book" mode ---
         let lettersToFind = [];
+        let isTransitioning = false; // <--- 加在這裡（第 128 行）
 
         // --- MODIFIED: State names and button text ---
         let speechMode = 'letter'; // Can be 'letter' or 'letterAndWord'
@@ -459,6 +460,7 @@ function handleLevel2Click(targetElement) {
 
         function startLevel2() {
             currentGameMode = 'level2';
+            isTransitioning = false; //
             bodyElement.classList.add('level-2-active'); // Use CSS to hide/show elements
 
             // --- MODIFICATION ---
