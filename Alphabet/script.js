@@ -227,10 +227,9 @@
 
         // --- NEW: Logic for Level 1 (Original Game) ---
         function handleLevel1Click(targetElement) {
-            // hasn't been visited yet
-            if (!targetElement.dataset.hasVisited) {
-                const letter = targetElement.dataset.letter;
+            const letter = targetElement.dataset.letter;
 
+            // 每次點擊都換一個新顏色並發音（移除 hasVisited 限制，讓小朋友可以反覆點擊練習）
                 // Generate a random bright background color
                 const randomBgColor = getRandomBrightColor();
                 targetElement.style.backgroundColor = randomBgColor;
@@ -238,8 +237,10 @@
                 targetElement.style.borderColor = randomBgColor;
                 targetElement.style.transform = 'scale(1.05)';
 
-                // Mark this letter as visited using a data attribute
-                targetElement.dataset.hasVisited = 'true';
+            // 短暫放大後恢復原狀，更有點擊回饋感
+              setTimeout(() => {
+        targetElement.style.transform = '';
+    }, 200); 
 
                 // Speak the letter
                 speakLetter(letter);
@@ -273,7 +274,60 @@
 
                 // 2. Remove it from the list of letters to find
                 lettersToFind = lettersToFind.filter(l => l !== currentTargetLetter);
+                let isTransitioning = false; // 防止過場期間重複點擊或語音卡死
 
+function handleLevel2Click(targetElement) {
+    // 如果正在切換下一題、或已找到、或正在顯示錯誤動畫，忽略點擊
+    if (isTransitioning || targetElement.classList.contains('found') || targetElement.classList.contains('wrong')) {
+        return;
+    }
+
+    const clickedLetter = targetElement.dataset.letter;
+
+    if (clickedLetter === currentTargetLetter) {
+        // 鎖定狀態，避免連點導致錯亂
+        isTransitioning = true;
+
+        playSound(goodSound);
+        playDomStarEffect(targetElement);
+
+        const randomBgColor = getRandomBrightColor();
+        targetElement.style.backgroundColor = randomBgColor;
+        targetElement.style.color = 'white';
+        targetElement.style.borderColor = randomBgColor;
+        targetElement.classList.add('found');
+
+        lettersToFind = lettersToFind.filter(l => l !== currentTargetLetter);
+
+        // 定義推進到下一題的函式（確保只會執行一次）
+        let hasAdvanced = false;
+        const advanceGame = () => {
+            if (hasAdvanced) return;
+            hasAdvanced = true;
+            isTransitioning = false;
+
+            if (lettersToFind.length === 0) {
+                finishLevel2();
+            } else {
+                pickNewTargetLetter();
+            }
+        };
+
+        // 語音唸完後推進
+        window.speakText(`You found ${currentTargetLetter}!`, advanceGame);
+
+        // 【關鍵保險機制】如果瀏覽器語音卡死沒觸發 callback，1.8 秒後強制刷新下一題！
+        setTimeout(advanceGame, 1800);
+
+    } else {
+        playSound(badSound);
+        targetElement.classList.add('wrong');
+        setTimeout(() => {
+            targetElement.classList.remove('wrong');
+        }, 500);
+    }
+}
+                
                 // 3. Speak feedback, then pick the next letter
                 // This now calls the global window.speakText
                 window.speakText(`You found ${currentTargetLetter}!`, () => {
